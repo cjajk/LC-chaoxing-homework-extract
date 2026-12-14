@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Rendered output (temporary PNGs)
+out/
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
