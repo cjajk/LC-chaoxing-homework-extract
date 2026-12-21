@@ -15,7 +15,7 @@
 
 - 在远程云主机 / 代理环境浏览器打开学习通链接，先跳登录；登录后短暂读到课程壳页面与作业列表，随后 `mooc1.chaoxing.com` 业务域与 `passport2` 登录域全部返回 403「很抱歉，您没有权限访问这个页面」。
 - 继续导航出现 `ERR_TOO_MANY_REDIRECTS` 重定向死循环。
-- Cookie 磁盘里仍有会话票据，但命令行直连也是 302/403；属服务端会话失效 + 网关按出口 IP 拒绝，浏览器侧无法解除。
+- Cookie 磁盘里仍有会话票据，但命令行直连也是 302 / 403；属服务端会话失效 + 网关按出口 IP 拒绝，浏览器侧无法解除。
 
 **判断与处置**
 
@@ -26,12 +26,14 @@
 
 以下路线在 **Windows + Edge 实测** 环境下均失败，不要重复尝试；其他浏览器 / 平台可自行判断，但默认不优先走这些方向：
 
-- **CDP 读 DOM**：浏览器未开启远程调试端口时，浏览器页控（bu）`list_tabs` 返回空，页面 DOM 无法经 CDP 读取。
-- **Cookie 数据库复制**：Edge Cookie 文件位于浏览器 User Data 目录下 `Network\Cookies`，被浏览器独占锁定。文件复制、二进制方式打开、系统拷贝工具均可能报 `PermissionError` / `WinError 32` / `JET_errFileAccessDenied`。
+- **CDP 读 DOM**：浏览器未开启远程调试端口（实测扫描 9000–9333 无监听），浏览器页控列标签返回空，页面 DOM 无法经 CDP 读取。
+- **Cookie 数据库复制**：Cookie 文件位于浏览器 User Data 目录下 `Network\Cookies`，被浏览器进程独占锁定。文件复制（`shutil.copy2`）、二进制方式直接打开、系统级拷贝工具（`esentutl /y`）三种方式分别报 `PermissionError` / `WinError 32` / `JET_errFileAccessDenied`。
 - **脚本取 Cookie 走 HTTP 接口**：Cookie 既已锁定拿不到，该路线无意义。
-- **Cookie 解密**：叠加 Cookie 已锁，且加密库安装可能受目录权限限制，解密路线不可行。
+- **Cookie 解密**：叠加 Cookie 已锁；且加密库安装受目录权限限制（`pip install pycryptodome` 报 `WinError 5`）。浏览器新版的 app-bound 加密（v20）也无法用用户级密钥解开。
 
-**可行替代**：浏览器打印导出 PDF → PyMuPDF 高清渲染 → 识别；残缺题干回浏览器作答页用题号导航定位核对。
+**可行替代（主路线）**：浏览器打印导出 PDF → PyMuPDF 高清渲染 → 识别；残缺题干回浏览器作答页用题号导航定位核对。
+
+**可行替代（旁路）**：浏览器没有可见窗口、桌面控制整体超时（连列应用都超时）时，用无头模式直接导出 DOM：`--headless=new --dump-dom <URL>`（需带正确的 `--user-data-dir` 与 `--profile-directory` 复用登录态），拿到完整 HTML 后按容器节点解析。本文档配套的「答案回填」链路就是这样拿到 345 处「正确答案」的。
 
 ## 三、运行环境与通用事实
 
@@ -39,6 +41,7 @@
 - 作答页参数见 SKILL.md「适用前提」。
 - 常见题型结构：单选、判断（A 对 / B 错）、填空（留空横线）、简答（证明 / 正定判断 / 正交对角化 / 配方法 / 相似判定等）。
 - 交付文档保存到用户指定输出目录；任务结束后清除排障脚本、临时图、临时依赖库。
+- **同名课程陷阱**：同一学期可能存在多门同名课程（不同 courseId / clazzid），任务点数量不同（例如 48 与 51）。用户说「我这边显示未完成」时，先核对 URL 里的 courseId / clazzid 与任务点计数，确认说的是不是同一门课，不要直接判定提交失败。
 
 ## 四、工具约束
 
@@ -46,11 +49,13 @@
 
 - **Shell**：不可用 Bash，用 PowerShell；`&&`、`||` 需 PowerShell 7，不要使用；`;` 只分隔语句、不做成功门控。路径用 `pathlib` 或 `-LiteralPath`。
 - **Python 依赖**：若 `--user` 安装被禁用、Program Files 目录权限拒绝，可用虚拟环境，或 `pip install --target=<临时目录> <包>`，脚本内 `sys.path.insert(0, 临时目录)`，结束后删除临时目录。
+- **PyMuPDF 模块名**：新版推荐 `import pymupdf`，旧版才是 `import fitz`；`fitz` 命名空间已标记 deprecated（会打 FutureWarning）。脚本要两者都兼容。
 
-### Agent 桌面控制（按当前环境工具为准）
+### Agent 桌面控制（以当前环境实到的工具为准）
 
-- 桌面控制（cu）与浏览器页控（bu）能力随环境不同；本机实测 bu 不可用，仅用 cu 操作桌面 GUI。
-- 常用方法：`screenshot()`、`click(x, y)`、`scroll(x, y, delta)`、`press(key)`、`hotkey(...)`、`set_clipboard(...)`、`list_apps()`、`launch_app(ref)`。
-- 点击坐标为归一化 0–1000；`scroll` 第三参 `delta` 是带符号滚轮格数，不是方向 / 距离。
-- `launch_app` 必须用 `list_apps()` 返回的完整引用（`name#id`），单用名称会报 `INVALID_OR_EXPIRED_REF`。
-- 调用桌面控制工具前，按提示先重新获取工具真实 schema，不要凭记忆构造参数。
+- 各环境提供的桌面控制 / 浏览器页控工具**名字不同、能力也不同**（历史上出现过 `computer_use_tool` 的 `cu` / `bu`，以及 `omni_device_use` 的 `gcu.*`）。不要按记忆里的函数名去找工具，先 `tool_search` 取当前环境真实 schema，再按提示调用。
+- 本机实测：浏览器页控通道不可用（列标签返回空），只能走桌面 GUI 通道操作浏览器。
+- 通用能力：截图、按归一化坐标点击、滚动、单键 / 组合键、写剪贴板、列应用、按引用启动应用。
+- 点击坐标为归一化 0–1000，按最近一次截图的真实尺寸换算；滚动参数是带符号的格数，不是方向 / 距离。
+- 启动应用必须用「列应用」返回的完整引用（形如 `name#id`），只给名称会报无效 / 过期引用。
+- 浏览器没有可见窗口时，桌面控制可能整体超时（连列应用都超时），不要反复重绑 —— 改用上面的无头 DOM 旁路。
