@@ -56,7 +56,7 @@ input.dispatchEvent(new Event('input', { bubbles: true }));
 input.dispatchEvent(new Event('change', { bubbles: true }));
 ```
 
-**绕对不要用 `.click()` 去点选项**。实测：对选项节点发 `.click()` 会触发页面重渲染，已填好的输入框被清空（337 个填好的输入掉到 23 个），只能从头再来。
+**绝对不要用 `.click()` 去点选项**。实测：对选项节点发 `.click()` 会触发页面重渲染，已填好的输入框被清空（337 个填好的输入掉到 23 个），只能从头再来。
 
 ### 填空
 
