@@ -1,5 +1,5 @@
 ---
-name: LC-chaoxing-homework-extract
+name: lc-chaoxing-homework-extract
 description: 抓取并整理学习通（超星 chaoxing.com，含 mooc2-ans / mooc1 域）已登录作答页的作业、测验、复习题题干与选项，按原卷结构生成可打印文档。当用户给出学习通作业链接、要求把里面的题目、选项、复习题整理出来，或需要从超星作答页批量导出题目时使用。仅整理本人有权限访问的内容，不做密码破解、不绕过登录风控。
 ---
 
@@ -44,3 +44,4 @@ pip install pymupdf
 
 - `scripts/pdf_render.py`：用 PyMuPDF 渲染 PDF 指定页（可裁剪顶部区域）为高清 PNG，供识别；支持 `--libs-dir` 加载额外依赖目录。
 - `references/troubleshooting.md`：风控现象与识别、已验证不可行的踩坑清单、环境与工具约束。
+- `references/answer-fill.md`：作业 / 测验页的 DOM 契约与答案回填写法（题目容器、答案输入位、填空编辑器、提交入口），以及把官方答案校对进已有文档的流程。需要回填或核对答案时先读这里。
